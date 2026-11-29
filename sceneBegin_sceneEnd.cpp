@@ -1,5 +1,6 @@
 ﻿// This file requires to be saved in UTF-8 BOM, as it includes Chinese strings
 
+#include <cmath>
 #include <sstream>
 
 #include <Windows.h>
@@ -285,6 +286,10 @@ void scene_end() {
     scene_isEnabled = false;
 }
 
+static int scene_critFontSize() {
+    return static_cast<int>(std::lround((scene_fontSize + 15) * worldText::critEndScale));
+}
+
 bool scene_reloadFont() {
     if (scene_isEnabled == false) {
         return false;
@@ -327,7 +332,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_fallbackHUGE == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_HEAVY, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallbackHUGE))) {
+            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_critFontSize(), 0, FW_BOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallbackHUGE))) {
                 scene_fallbackHUGE = NULL;
                 return false;
             }
@@ -374,7 +379,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_selectedHUGE == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_HEAVY, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selectedHUGE))) {
+            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_critFontSize(), 0, FW_BOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selectedHUGE))) {
                 scene_selectedHUGE = NULL;
                 return false;
             }

@@ -12,6 +12,9 @@
 namespace worldText {
     extern const int animationFPS;
     extern double nameplateHeight;
+    // WoW-style crit pop, as multiples of the normal crit font size
+    extern double critPeakScale;
+    extern double critEndScale;
 
     enum FLOATING_DIRECTION { up, down, arc };
 

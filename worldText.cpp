@@ -13,6 +13,8 @@
 const int worldText::animationFPS = 180;
 uint64_t worldText::Floating::m_instanceCount = 0;
 double worldText::nameplateHeight = 55.0f;
+double worldText::critPeakScale = 2.5;
+double worldText::critEndScale = 1.3;
 
 worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device) {
     m_text = text;
@@ -201,7 +203,7 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     m_width = m_rect.right;
 
     m_shadowWeight = 2;
-    m_fontDraw = fontBig;
+    m_fontDraw = fontHuge;
 
     float useScale = std::stof(vanilla1121_getCVar("useUiScale"));
     float uiScale = 1.0f;
@@ -229,7 +231,7 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
     m_fontNormal = fontNormal;
     m_fontBig = fontBig;
     m_fontHuge = fontHuge;
-    m_fontDraw = fontBig;
+    m_fontDraw = fontHuge;
     m_device = device;
     m_sprite = sprite;
 
@@ -273,12 +275,13 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
     }
 
     // WoW-style crit animation:
-    //   pop    : quickly scale up from normal size to a peak
-    //   settle : shrink back to normal size
+    //   pop    : quickly scale up from normal size to critPeakScale
+    //   settle : shrink back to critEndScale
     //   float  : drift upwards like a normal floating text, then fade out
     const double popUpTime = 0.07;
     const double popDownTime = 0.13;
-    const double popPeakScale = 1.75;
+    const double popPeakScale = critPeakScale;
+    const double popEndScale = critEndScale;
     const double fadeInTime = 0.05;
     const double popEnd = popUpTime + popDownTime;
 
@@ -294,10 +297,10 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
     else if (seconds < popEnd) {
         double t = (seconds - popUpTime) / popDownTime;
         double ease = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t); // ease-out cubic
-        m_scale = popPeakScale - (popPeakScale - 1.0) * ease;
+        m_scale = popPeakScale - (popPeakScale - popEndScale) * ease;
     }
     else {
-        m_scale = 1.0;
+        m_scale = popEndScale;
     }
 
     // alpha
@@ -383,9 +386,11 @@ void worldText::Crit::draw() {
     D3DXMATRIX oldTransform;
     m_sprite->GetTransform(&oldTransform);
 
-    bool scaled = std::fabs(m_scale - 1.0) > 0.001;
+    // m_fontDraw is created at (big font size * critEndScale), so the resting text is drawn 1:1 and stays sharp
+    double drawScale = m_scale / critEndScale;
+    bool scaled = std::fabs(drawScale - 1.0) > 0.001;
     if (scaled) {
-        float s = static_cast<float>(m_scale);
+        float s = static_cast<float>(drawScale);
         float cx = (m_rect.left + m_rect.right) / 2.0f;
         float cy = (m_rect.top + m_rect.bottom) / 2.0f;
 
@@ -421,7 +426,7 @@ worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, ID3DXFont* fontNormal, I
 
     RECT rectTemp = {};
     SetRect(&rectTemp, 0, 0, 1, 1);
-    m_pushHeight = fontBig->DrawTextW(NULL, utf8_to_utf16("88888").c_str(), -1, &rectTemp, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(200, 200, 200));
+    m_pushHeight = fontHuge->DrawTextW(NULL, utf8_to_utf16("88888").c_str(), -1, &rectTemp, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(200, 200, 200));
     m_pushWidth = rectTemp.right;
 }
 

@@ -598,6 +598,26 @@ int __fastcall detoured_UnitXP(void* L) {
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
+            // WoW-style crit pop. Values are percent of the normal crit font size, e.g. 250 = 2.5x
+            if (subcmd == "setCritPeakScale" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
+                double percent = lua_tonumber(L, 3);
+                percent = std::fmax(100.0, std::fmin(500.0, percent));
+                worldText::critPeakScale = percent / 100.0;
+                lua_pushnumber(L, percent);
+                lua_pushboolean(L, scene_isEnabled);
+                return 2;
+            }
+            if (subcmd == "setCritEndScale" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
+                double percent = lua_tonumber(L, 3);
+                percent = std::fmax(50.0, std::fmin(300.0, percent));
+                if (std::fabs(worldText::critEndScale - percent / 100.0) > 0.0001) {
+                    worldText::critEndScale = percent / 100.0;
+                    scene_needReloadFont = true;
+                }
+                lua_pushnumber(L, percent);
+                lua_pushboolean(L, scene_isEnabled);
+                return 2;
+            }
             if (subcmd == "setFontName" && lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
                 std::string userFontName = lua_tostring(L, 3);
                 scene_userSelectedFontName = userFontName;
