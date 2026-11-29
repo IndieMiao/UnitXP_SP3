@@ -607,6 +607,15 @@ int __fastcall detoured_UnitXP(void* L) {
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
+            // Duration of the crit scale-up in milliseconds, e.g. 70 = 0.07s
+            if (subcmd == "setCritPopUpTime" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
+                double ms = lua_tonumber(L, 3);
+                ms = std::fmax(10.0, std::fmin(1000.0, ms));
+                worldText::critPopUpTime = ms / 1000.0;
+                lua_pushnumber(L, ms);
+                lua_pushboolean(L, scene_isEnabled);
+                return 2;
+            }
             if (subcmd == "setCritEndScale" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
                 double percent = lua_tonumber(L, 3);
                 percent = std::fmax(50.0, std::fmin(300.0, percent));

@@ -15,6 +15,7 @@ uint64_t worldText::Floating::m_instanceCount = 0;
 double worldText::nameplateHeight = 55.0f;
 double worldText::critPeakScale = 2.5;
 double worldText::critEndScale = 1.3;
+double worldText::critPopUpTime = 0.07;
 
 worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device) {
     m_text = text;
@@ -278,7 +279,7 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
     //   pop    : quickly scale up from normal size to critPeakScale
     //   settle : shrink back to critEndScale
     //   float  : drift upwards like a normal floating text, then fade out
-    const double popUpTime = 0.07;
+    const double popUpTime = critPopUpTime;
     const double popDownTime = 0.13;
     const double popPeakScale = critPeakScale;
     const double popEndScale = critEndScale;

@@ -15,6 +15,8 @@ namespace worldText {
     // WoW-style crit pop, as multiples of the normal crit font size
     extern double critPeakScale;
     extern double critEndScale;
+    // seconds to scale up from 1.0 to critPeakScale
+    extern double critPopUpTime;
 
     enum FLOATING_DIRECTION { up, down, arc };
 
