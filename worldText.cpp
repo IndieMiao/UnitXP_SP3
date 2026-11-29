@@ -184,10 +184,10 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     m_g = g;
     m_b = b;
     m_a = a;
-    m_alpha = 1.0;
-    m_alpha_forHugeFont = 0.0;
+    m_alpha = 0.0;
+    m_scale = 1.0;
     m_timingPrecision.QuadPart = getPerformanceCounterFrequency().QuadPart / animationFPS;
-    m_drawFormat = DT_LEFT;
+    m_drawFormat = DT_CENTER | DT_VCENTER | DT_NOCLIP;
     m_pushStartX = 0;
     m_pushStartY = 0;
     m_pushEndX = 0;
@@ -201,7 +201,7 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     m_width = m_rect.right;
 
     m_shadowWeight = 2;
-    m_fontDraw = m_fontNormal;
+    m_fontDraw = fontBig;
 
     float useScale = std::stof(vanilla1121_getCVar("useUiScale"));
     float uiScale = 1.0f;
@@ -229,6 +229,7 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
     m_fontNormal = fontNormal;
     m_fontBig = fontBig;
     m_fontHuge = fontHuge;
+    m_fontDraw = fontBig;
     m_device = device;
     m_sprite = sprite;
 
@@ -271,61 +272,54 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
         screenPos.y -= perspectiveOffset;
     }
 
-    // fade in fade out
-    {
-        double elapsed = static_cast<double>((now.QuadPart - m_startTime.QuadPart) / m_timingPrecision.QuadPart);
-        double totalFrameCount = m_totalTime * animationFPS;
+    // WoW-style crit animation:
+    //   pop    : quickly scale up from normal size to a peak
+    //   settle : shrink back to normal size
+    //   float  : drift upwards like a normal floating text, then fade out
+    const double popUpTime = 0.07;
+    const double popDownTime = 0.13;
+    const double popPeakScale = 1.75;
+    const double fadeInTime = 0.05;
+    const double popEnd = popUpTime + popDownTime;
 
-        if (elapsed < 0.2 * animationFPS) {
-            m_fontDraw = m_fontNormal;
-            m_drawFormat = DT_CENTER | DT_VCENTER;
-            m_alpha_forHugeFont = 0.0;
-            m_alpha = elapsed / (0.2 * animationFPS);
-            m_alpha = std::fmax(0.0, m_alpha);
-            m_alpha = std::fmin(1.0, m_alpha);
-        }
-        /*else if (elapsed < 0.4 * animationFPS) {
-            m_fontDraw = m_fontBig;
-            m_drawFormat = DT_LEFT;
-            m_alpha = 1.0;
-            m_alpha_forHugeFont = 1.0 - (elapsed - 0.2 * animationFPS) / (0.2 * animationFPS);
-            m_alpha_forHugeFont = std::fmax(0.0, m_alpha_forHugeFont);
-            m_alpha_forHugeFont = std::fmin(1.0, m_alpha_forHugeFont);
-        }*/
-        else {
-            m_fontDraw = m_fontBig;
-            m_drawFormat = DT_LEFT;
-            m_alpha_forHugeFont = 0.0;
+    double seconds = static_cast<double>((now.QuadPart - m_startTime.QuadPart) / m_timingPrecision.QuadPart) / animationFPS;
+    seconds = std::fmax(0.0, seconds);
 
-            double fadeOut = m_fadeOutTime * animationFPS;
-            if (elapsed > fadeOut) {
-                m_alpha = 1.0 - (elapsed - fadeOut) / (totalFrameCount - fadeOut);
-                m_alpha = std::fmax(0.0, m_alpha);
-                m_alpha = std::fmin(1.0, m_alpha);
-            }
-            else {
-                m_alpha = 1.0;
-            }
-        }
+    // scale
+    if (seconds < popUpTime) {
+        double t = seconds / popUpTime;
+        double ease = 1.0 - (1.0 - t) * (1.0 - t); // ease-out quad
+        m_scale = 1.0 + (popPeakScale - 1.0) * ease;
+    }
+    else if (seconds < popEnd) {
+        double t = (seconds - popUpTime) / popDownTime;
+        double ease = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t); // ease-out cubic
+        m_scale = popPeakScale - (popPeakScale - 1.0) * ease;
+    }
+    else {
+        m_scale = 1.0;
     }
 
-    // shake
-    int shakeX = 0;
-    int shakeY = 0;
-    {
-        double elapsed = static_cast<double>((now.QuadPart - m_startTime.QuadPart) / m_timingPrecision.QuadPart);
-        double totalFrameCount = 0.3 * animationFPS;
-        if (elapsed < totalFrameCount) {
-            double shakePower = std::exp(-2.0 * elapsed / totalFrameCount);
-            double waveX = std::cos(M_PI * 2.0 * elapsed / totalFrameCount);
-            double waveY = std::sin(M_PI * 2.0 * elapsed / totalFrameCount * 3.0);
-            double height = m_rect.bottom - m_rect.top;
-            shakeX = static_cast<int>(shakePower * waveX * height / 6);
-            shakeY = static_cast<int>(shakePower * waveY * height / 6);
-        }
+    // alpha
+    if (seconds < fadeInTime) {
+        m_alpha = seconds / fadeInTime;
+    }
+    else if (seconds > m_fadeOutTime) {
+        m_alpha = 1.0 - (seconds - m_fadeOutTime) / (m_totalTime - m_fadeOutTime);
+    }
+    else {
+        m_alpha = 1.0;
+    }
+    m_alpha = std::fmax(0.0, std::fmin(1.0, m_alpha));
+
+    // float upwards after the pop
+    int floatY = 0;
+    if (seconds > popEnd) {
+        double t = std::fmin(1.0, (seconds - popEnd) / (m_totalTime - popEnd));
+        floatY = static_cast<int>(t * m_floatingDistance);
     }
 
-    // push animation
+    // push animation (crits of the same unit make room for each other)
     double push = 0.0;
     {
         double elapsed = static_cast<double>((now.QuadPart - m_pushStartTime.QuadPart) / m_timingPrecision.QuadPart);
@@ -334,11 +328,14 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
         push = std::fmin(1.0, elapsed / totalFrameCount);
     }
 
+    int offsetX = static_cast<int>(push * (m_pushEndX - m_pushStartX));
+    int offsetY = static_cast<int>(push * (m_pushEndY - m_pushStartY)) - floatY;
+
     SetRect(&m_rect,
-        static_cast<int>(screenPos.x) - m_width / 2 + static_cast<int>(push * (m_pushEndX - m_pushStartX)) + shakeX,
-        static_cast<int>(screenPos.y) - m_height + static_cast<int>(push * (m_pushEndY - m_pushStartY)) + shakeY,
-        static_cast<int>(screenPos.x) + m_width / 2 + static_cast<int>(push * (m_pushEndX - m_pushStartX)) + shakeX,
-        static_cast<int>(screenPos.y) + static_cast<int>(push * (m_pushEndY - m_pushStartY)) + shakeY);
+        static_cast<int>(screenPos.x) - m_width / 2 + offsetX,
+        static_cast<int>(screenPos.y) - m_height + offsetY,
+        static_cast<int>(screenPos.x) + m_width / 2 + offsetX,
+        static_cast<int>(screenPos.y) + offsetY);
 
     // We test inSight so late that even the unit is out of sight, its m_rect get updated
     if (0 >= camera_inSight(reinterpret_cast<void*>(stickTo))) {
@@ -381,13 +378,35 @@ void worldText::Crit::draw() {
         shadowRect.bottom -= m_shadowWeight;
     }
 
-    m_fontDraw->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
-    m_fontDraw->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
+    // Scale around the text center through the sprite transform,
+    // so the text size animates smoothly instead of jumping between fonts.
+    D3DXMATRIX oldTransform;
+    m_sprite->GetTransform(&oldTransform);
 
-    /*if (m_alpha_forHugeFont > 0.0) {
-        m_fontHuge->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha_forHugeFont), 0, 0, 0));
-        m_fontHuge->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha_forHugeFont), m_r, m_g, m_b));
-    }*/
+    bool scaled = std::fabs(m_scale - 1.0) > 0.001;
+    if (scaled) {
+        float s = static_cast<float>(m_scale);
+        float cx = (m_rect.left + m_rect.right) / 2.0f;
+        float cy = (m_rect.top + m_rect.bottom) / 2.0f;
+
+        D3DXMATRIX scaleTransform;
+        ZeroMemory(&scaleTransform, sizeof(scaleTransform));
+        scaleTransform._11 = s;
+        scaleTransform._22 = s;
+        scaleTransform._33 = 1.0f;
+        scaleTransform._44 = 1.0f;
+        scaleTransform._41 = cx - s * cx;
+        scaleTransform._42 = cy - s * cy;
+        m_sprite->SetTransform(&scaleTransform);
+    }
+
+    std::wstring text = utf8_to_utf16(m_text);
+    m_fontDraw->DrawTextW(m_sprite, text.c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
+    m_fontDraw->DrawTextW(m_sprite, text.c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
+
+    if (scaled) {
+        m_sprite->SetTransform(&oldTransform);
+    }
 }
 
 worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device)
