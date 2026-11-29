@@ -84,7 +84,7 @@ jobs:
           # Bundle the companion in-game addon so the release ships the .dll and
           # its settings UI together. The addon vendors its own libs, so a plain
           # checkout is the full package -- strip repo/packaging metadata only.
-          git clone --depth 1 https://github.com/brues-code/UnitXP_SP3_Addon "$NAME/UnitXP_SP3_Addon"
+          git clone --depth 1 https://github.com/IndieMiao/UnitXP_SP3_Addon "$NAME/UnitXP_SP3_Addon"
           rm -rf "$NAME/UnitXP_SP3_Addon/.git" "$NAME/UnitXP_SP3_Addon/.github" "$NAME/UnitXP_SP3_Addon/README.md"
           zip -r "$NAME.zip" "$NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
